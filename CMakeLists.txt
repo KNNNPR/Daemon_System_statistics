@@ -1,0 +1,31 @@
+cmake_minimum_required(VERSION 3.16)
+project(ResourceMonitor LANGUAGES CXX)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+add_compile_options(-Wall -Wextra -Wpedantic)
+option(BUILD_GUI "Build the Qt log viewer" ON)
+find_package(Threads REQUIRED)
+
+add_library(monitor_core src/Metrics.cpp src/Settings.cpp)
+target_include_directories(monitor_core PUBLIC headers)
+
+add_executable(resource-monitord src/daemon.cpp)
+target_link_libraries(resource-monitord PRIVATE monitor_core Threads::Threads)
+
+if(BUILD_GUI)
+    find_package(Qt6 REQUIRED COMPONENTS Widgets)
+    add_executable(ResourceMonitor src/viewer.cpp)
+    target_include_directories(ResourceMonitor PRIVATE headers)
+    target_link_libraries(ResourceMonitor PRIVATE Qt6::Widgets)
+endif()
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(monitor_tests tests/tests.cpp)
+    target_link_libraries(monitor_tests PRIVATE monitor_core)
+    add_test(NAME core COMMAND monitor_tests)
+    add_test(NAME service COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/service.sh
+             $<TARGET_FILE:resource-monitord> ${CMAKE_CURRENT_SOURCE_DIR}/monitor.conf)
+    set_tests_properties(service PROPERTIES TIMEOUT 20)
+endif()
